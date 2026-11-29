@@ -1,7 +1,8 @@
 name: Sync upstream main
 
-# 只同步上游 main，不部署。每 6 小时检查一次，也可手动触发。
-# 使用内置 GITHUB_TOKEN，不依赖任何自定义 secret。
+# 每 6 小时检查并同步上游 main，也可手动触发。
+# 这里只负责同步；CF Workers Builds 监听 fork 的 main push 自动部署。
+# 使用内置 GITHUB_TOKEN，不依赖任何自定义 secret；GITHUB_TOKEN 的 push 不会触发其它 GitHub Actions。
 on:
   schedule:
     - cron: '17 */6 * * *'
@@ -53,5 +54,5 @@ jobs:
           UP: ${{ steps.check.outputs.upstream_sha }}
         run: |
           set -euo pipefail
-          git merge --no-ff --no-edit -m "[skip ci] chore: sync upstream main (${UP})" FETCH_HEAD
+          git merge --no-ff --no-edit -m "chore: sync upstream main (${UP})" FETCH_HEAD
           git push origin main
