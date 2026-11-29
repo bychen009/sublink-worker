@@ -1,0 +1,57 @@
+name: Sync upstream main
+
+# 只同步上游 main，不部署。每 6 小时检查一次，也可手动触发。
+# 使用内置 GITHUB_TOKEN，不依赖任何自定义 secret。
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Check upstream main
+        id: check
+        run: |
+          set -euo pipefail
+          UPSTREAM="7Sageer/sublink-worker"
+          git remote add upstream "https://github.com/${UPSTREAM}.git" 2>/dev/null || git remote set-url upstream "https://github.com/${UPSTREAM}.git"
+          git fetch --no-tags upstream main
+          UP=$(git rev-parse FETCH_HEAD)
+          LOCAL=$(git rev-parse HEAD)
+          echo "local_main=$LOCAL"
+          echo "upstream_main=$UP"
+          if git merge-base --is-ancestor "$UP" "$LOCAL"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "本地 main 已包含上游全部提交，无需同步"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "upstream_sha=$UP" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge upstream and push
+        if: steps.check.outputs.changed == 'true'
+        env:
+          UP: ${{ steps.check.outputs.upstream_sha }}
+        run: |
+          set -euo pipefail
+          git merge --no-ff --no-edit -m "[skip ci] chore: sync upstream main (${UP})" FETCH_HEAD
+          git push origin main

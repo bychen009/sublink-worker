@@ -5,7 +5,7 @@ compatibility_date = "2024-07-24"
 compatibility_flags = ["nodejs_compat"]
 
 kv_namespaces = [
-  { binding = "SUBLINK_KV" }
+  { binding = "SUBLINK_KV", id = "acaaec99ccd04f4abde2d1cf9d778d7e" }
 ]
 
 [assets]
